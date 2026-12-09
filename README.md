@@ -79,7 +79,7 @@ src/
   saida/                  relatório em markdown e linhas do terminal
 scripts/anonimizar.ts     troca dados reais por fictícios numa gravação
 fixtures/demo/            a gravação usada pela demo
-test/                     68 testes (node:test), sem rede e sem chave
+test/                     71 testes (node:test), sem rede e sem chave
 ```
 
 ## Decisões
@@ -100,7 +100,7 @@ test/                     68 testes (node:test), sem rede e sem chave
 ## Testes
 
 ```bash
-npm test         # 68 testes, sem rede e sem chave
+npm test         # 71 testes, sem rede e sem chave
 npm run tipos    # checagem de tipos (tsc --noEmit)
 ```
 

@@ -108,3 +108,28 @@ test("o resumo do terminal mostra o caminho curto da amostra", () => {
   const r = gerarAmostra.resumir(entrada(), { pasta: join("C:", "x", "saida", "agora", "amostras", "clinica-sorriso-bom"), arquivo: "" });
   assert.equal(r, "Clínica Sorriso Bom → amostras/clinica-sorriso-bom");
 });
+
+test("pedidos em paralelo não passam do limite de amostras", async () => {
+  const ctx = await novoContexto(2);
+  const nomes = ["A", "B", "C", "D"];
+  const resultados = await Promise.allSettled(nomes.map((nome) => {
+    const e = entrada();
+    e.negocio.nome = nome;
+    return gerarAmostra.executar(e, ctx);
+  }));
+  assert.equal(resultados.filter((r) => r.status === "fulfilled").length, 2);
+  assert.equal(ctx.amostrasGeradas, 2);
+});
+
+test("mesmo nome em paralelo não sobrescreve: cada um ganha sua pasta", async () => {
+  const ctx = await novoContexto(3);
+  const [a, b] = await Promise.all([gerarAmostra.executar(entrada(), ctx), gerarAmostra.executar(entrada(), ctx)]);
+  assert.notEqual(a.pasta, b.pasta);
+});
+
+test("amostra recusada (contraste) não gasta uma vaga do limite", async () => {
+  const ctx = await novoContexto(1);
+  await assert.rejects(gerarAmostra.executar(entrada({ paleta: { fundo: "#ffffff", texto: "#777777", destaque: "#0b5d8c", textoBotao: "#ffffff" } }), ctx));
+  await gerarAmostra.executar(entrada(), ctx);
+  assert.equal(ctx.amostrasGeradas, 1);
+});

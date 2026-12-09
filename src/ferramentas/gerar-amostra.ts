@@ -1,6 +1,6 @@
 // Ferramenta gerar_amostra: o modelo escreve os textos e escolhe cores e fontes;
 // aqui a gente confere o contraste, preenche o template e grava o HTML.
-import { readFile, writeFile, mkdir, access } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { razaoContraste, ehHexValido } from "../amostra/contraste.ts";
 import { PARES_FONTES, urlGoogleFonts, type IdParFontes } from "../amostra/fontes.ts";
@@ -37,15 +37,20 @@ function conferirPaleta(p: EntradaAmostra["paleta"]): void {
   }
 }
 
-async function existe(caminho: string): Promise<boolean> {
-  return access(caminho).then(() => true, () => false);
-}
-
-// Se já existe uma amostra com esse slug, usa <slug>-2, <slug>-3...
-async function pastaLivre(base: string, slug: string): Promise<string> {
-  let pasta = join(base, slug);
-  for (let n = 2; await existe(pasta); n++) pasta = join(base, `${slug}-${n}`);
-  return pasta;
+// Cria a pasta da amostra; se o slug já existe, usa <slug>-2, <slug>-3...
+// O mkdir sem "recursive" falha se a pasta existir, então duas amostras
+// geradas ao mesmo tempo nunca pegam a mesma pasta.
+async function criarPastaLivre(base: string, slug: string): Promise<string> {
+  await mkdir(base, { recursive: true });
+  for (let n = 1; ; n++) {
+    const pasta = join(base, n === 1 ? slug : `${slug}-${n}`);
+    try {
+      await mkdir(pasta);
+      return pasta;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    }
+  }
 }
 
 // "+55 41 3323 1150", "(041) 3323-1150" e "41 3323 1150" viram todos 554133231150.
@@ -54,6 +59,39 @@ function linkWhatsapp(telefone: string): string {
   if (!digitos) return "";
   if (!(digitos.startsWith("55") && digitos.length >= 12)) digitos = "55" + digitos;
   return `<a class="botao" href="https://wa.me/${digitos}">Chamar no WhatsApp</a>`;
+}
+
+// Monta o HTML a partir do template e grava numa pasta nova.
+async function gravarAmostra(entrada: EntradaAmostra, pastaSaida: string): Promise<{ pasta: string; arquivo: string }> {
+  const par = PARES_FONTES[entrada.fontes];
+  const { negocio, textos, paleta } = entrada;
+  const valores: Record<string, string> = {
+    nome: escaparHtml(negocio.nome),
+    cidade: escaparHtml(negocio.cidade),
+    endereco: escaparHtml(negocio.endereco),
+    telefone: escaparHtml(negocio.telefone),
+    titulo: escaparHtml(textos.titulo),
+    subtitulo: escaparHtml(textos.subtitulo),
+    chamada: escaparHtml(textos.chamada),
+    servicos: textos.servicos.map((s) => `      <li>${escaparHtml(s)}</li>`).join("\n"),
+    botaoWhatsapp: linkWhatsapp(negocio.telefone),
+    faixa: FAIXA_AMOSTRA,
+    urlFontes: escaparHtml(urlGoogleFonts(entrada.fontes)),
+    fonteTitulo: par.titulo,
+    pesoTitulo: String(par.pesoTitulo),
+    fonteTexto: par.texto,
+    corFundo: paleta.fundo,
+    corTexto: paleta.texto,
+    corDestaque: paleta.destaque,
+    corTextoBotao: paleta.textoBotao,
+  };
+  const template = await readFile(TEMPLATE, "utf8");
+  const html = template.replace(/\{\{(\w+)\}\}/g, (_, chave: string) => valores[chave] ?? "");
+
+  const pasta = await criarPastaLivre(join(pastaSaida, "amostras"), slugify(negocio.nome) || "negocio");
+  const arquivo = join(pasta, "index.html");
+  await writeFile(arquivo, html, "utf8");
+  return { pasta, arquivo };
 }
 
 export const gerarAmostra: Ferramenta<EntradaAmostra, { pasta: string; arquivo: string }> = {
@@ -115,36 +153,14 @@ export const gerarAmostra: Ferramenta<EntradaAmostra, { pasta: string; arquivo: 
     const par = PARES_FONTES[entrada.fontes];
     if (!par) throw new ErroFerramenta(`Par de fontes desconhecido: ${entrada.fontes}`);
 
-    const { negocio, textos, paleta } = entrada;
-    const valores: Record<string, string> = {
-      nome: escaparHtml(negocio.nome),
-      cidade: escaparHtml(negocio.cidade),
-      endereco: escaparHtml(negocio.endereco),
-      telefone: escaparHtml(negocio.telefone),
-      titulo: escaparHtml(textos.titulo),
-      subtitulo: escaparHtml(textos.subtitulo),
-      chamada: escaparHtml(textos.chamada),
-      servicos: textos.servicos.map((s) => `      <li>${escaparHtml(s)}</li>`).join("\n"),
-      botaoWhatsapp: linkWhatsapp(negocio.telefone),
-      faixa: FAIXA_AMOSTRA,
-      urlFontes: escaparHtml(urlGoogleFonts(entrada.fontes)),
-      fonteTitulo: par.titulo,
-      pesoTitulo: String(par.pesoTitulo),
-      fonteTexto: par.texto,
-      corFundo: paleta.fundo,
-      corTexto: paleta.texto,
-      corDestaque: paleta.destaque,
-      corTextoBotao: paleta.textoBotao,
-    };
-    const template = await readFile(TEMPLATE, "utf8");
-    const html = template.replace(/\{\{(\w+)\}\}/g, (_, chave: string) => valores[chave] ?? "");
-
-    const pasta = await pastaLivre(join(ctx.pastaSaida, "amostras"), slugify(negocio.nome) || "negocio");
-    await mkdir(pasta, { recursive: true });
-    const arquivo = join(pasta, "index.html");
-    await writeFile(arquivo, html, "utf8");
+    // Reserva a vaga ANTES de qualquer await: o modelo pode pedir várias amostras em paralelo.
     ctx.amostrasGeradas++;
-    return { pasta, arquivo };
+    try {
+      return await gravarAmostra(entrada, ctx.pastaSaida);
+    } catch (e) {
+      ctx.amostrasGeradas--; // não gerou: devolve a vaga
+      throw e;
+    }
   },
 
   resumir(entrada, saida) {
