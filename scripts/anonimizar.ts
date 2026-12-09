@@ -11,6 +11,16 @@ export function anonimizar(texto: string, mapa: Record<string, string>): string 
   return resultado;
 }
 
+// As assinaturas dos blocos de raciocínio são opacas e só servem para a API;
+// na reprodução não fazem falta, então saem da gravação pública.
+export function limparAssinaturas(json: string): string {
+  return JSON.stringify(
+    JSON.parse(json),
+    (chave, valor) => (chave === "signature" && typeof valor === "string" ? "" : valor),
+    2,
+  );
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const [entrada, arquivoMapa, saida] = process.argv.slice(2);
   if (!entrada || !arquivoMapa || !saida) {
@@ -18,6 +28,6 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
     process.exit(1);
   }
   const mapa = JSON.parse(await readFile(arquivoMapa, "utf8"));
-  await writeFile(saida, anonimizar(await readFile(entrada, "utf8"), mapa), "utf8");
+  await writeFile(saida, limparAssinaturas(anonimizar(await readFile(entrada, "utf8"), mapa)), "utf8");
   console.log(`Gravação anonimizada em ${saida}`);
 }

@@ -93,3 +93,18 @@ test("mesmo slug duas vezes: o segundo vai para <slug>-2", async () => {
   assert.notEqual(a.pasta, b.pasta);
   assert.ok(b.pasta.endsWith("clinica-sorriso-bom-2"));
 });
+
+test("telefone que já vem com +55 não ganha um 55 duplicado no WhatsApp", async () => {
+  for (const [telefone, esperado] of [["+55 41 3323 1150", "554133231150"], ["(041) 99920-5969", "5541999205969"], ["41 99920 5969", "5541999205969"]]) {
+    const ctx = await novoContexto();
+    const e = entrada();
+    e.negocio.telefone = telefone;
+    const html = await readFile((await gerarAmostra.executar(e, ctx)).arquivo, "utf8");
+    assert.ok(html.includes(`https://wa.me/${esperado}"`), `${telefone} → ${esperado}`);
+  }
+});
+
+test("o resumo do terminal mostra o caminho curto da amostra", () => {
+  const r = gerarAmostra.resumir(entrada(), { pasta: join("C:", "x", "saida", "agora", "amostras", "clinica-sorriso-bom"), arquivo: "" });
+  assert.equal(r, "Clínica Sorriso Bom → amostras/clinica-sorriso-bom");
+});

@@ -1,7 +1,7 @@
 // Ferramenta gerar_amostra: o modelo escreve os textos e escolhe cores e fontes;
 // aqui a gente confere o contraste, preenche o template e grava o HTML.
 import { readFile, writeFile, mkdir, access } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { razaoContraste, ehHexValido } from "../amostra/contraste.ts";
 import { PARES_FONTES, urlGoogleFonts, type IdParFontes } from "../amostra/fontes.ts";
 import { slugify, escaparHtml } from "../util/texto.ts";
@@ -48,10 +48,12 @@ async function pastaLivre(base: string, slug: string): Promise<string> {
   return pasta;
 }
 
+// "+55 41 3323 1150", "(041) 3323-1150" e "41 3323 1150" viram todos 554133231150.
 function linkWhatsapp(telefone: string): string {
-  const digitos = telefone.replace(/\D/g, "");
+  let digitos = telefone.replace(/\D/g, "").replace(/^0+/, "");
   if (!digitos) return "";
-  return `<a class="botao" href="https://wa.me/55${digitos}">Chamar no WhatsApp</a>`;
+  if (!(digitos.startsWith("55") && digitos.length >= 12)) digitos = "55" + digitos;
+  return `<a class="botao" href="https://wa.me/${digitos}">Chamar no WhatsApp</a>`;
 }
 
 export const gerarAmostra: Ferramenta<EntradaAmostra, { pasta: string; arquivo: string }> = {
@@ -146,6 +148,6 @@ export const gerarAmostra: Ferramenta<EntradaAmostra, { pasta: string; arquivo: 
   },
 
   resumir(entrada, saida) {
-    return `amostra de ${entrada.negocio.nome} → ${saida.pasta}`;
+    return `${entrada.negocio.nome} → amostras/${basename(saida.pasta)}`;
   },
 };
