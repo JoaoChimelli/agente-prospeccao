@@ -1,0 +1,8 @@
+{
+  "elements": [
+    { "type": "node", "id": 1, "tags": { "name": "Clínica Sorriso Bom", "amenity": "dentist", "addr:street": "Rua das Flores", "addr:housenumber": "10", "addr:suburb": "Centro" } },
+    { "type": "way", "id": 2, "center": { "lat": 0, "lon": 0 }, "tags": { "name": "Odonto Vila Aurora", "amenity": "dentist", "contact:website": "odontovila.com.br", "contact:phone": "+55 11 3333-4444" } },
+    { "type": "node", "id": 3, "tags": { "name": "Dente Feliz", "amenity": "dentist", "website": "https://dentefeliz.com.br", "phone": "(11) 2222-1111", "addr:street": "Av. Brasil", "addr:housenumber": "200" } },
+    { "type": "node", "id": 4, "tags": { "amenity": "dentist" } }
+  ]
+}
