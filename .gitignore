@@ -1,0 +1,6 @@
+node_modules/
+saida/
+.cache/
+gravacoes/
+.superpowers/
+fixtures/demo/mapa-anonimizacao.json
